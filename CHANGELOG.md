@@ -164,6 +164,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `HttpA2aClient` reports a `rejected` or unrecognised A2A task status as `FAILED` instead of `PENDING`, so callers no longer poll a finished task forever (#295).
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
 - `RiskScoringTool` upper-cases sender and receiver country codes with `Locale.ROOT`, so lower-case codes such as `ir` (high-risk) and `im` (medium-risk) are still scored under a Turkish default locale (#287).
 - The ADK privacy plugin redacts an NHS Number whose digit groups are separated by a tab or
