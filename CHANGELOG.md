@@ -277,6 +277,7 @@ Quickstart now leads with the offline ADK demo plus `audit verify`, and `regulus
 - `InMemoryModelRegistry.getLatestVersion` and `getVersionsByName` now order versions numerically, so `1.10.0` is newer than `1.9.0` (#293).
 - `GovernanceInterceptor` removes the correlation id it created from the MDC when the governed method returns or throws, so a later request on the same thread no longer reuses it. A correlation id that was already set is left alone (#314).
 - `Claims.hasRole` and `Claims.hasPurpose` return `false` for a null argument instead of throwing, and a null entry in a claims set or map is rejected with a message that names the field (#333).
+- `RedactionResult` treats null redacted fields or metadata as empty and keeps unmodifiable copies, so a custom privacy filter can no longer make `PrivacyFilterChain` throw a `NullPointerException` (#335).
 
 ### Changed
 
