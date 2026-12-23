@@ -114,6 +114,20 @@ class PrivacyFilterChainTest {
     }
 
     @Test
+    @DisplayName("accepts a filter that returns null metadata alongside a redaction")
+    void acceptsNullMetadataFromAFilter() {
+        PrivacyFilterChain chain = new PrivacyFilterChain(List.of(
+            filter("custom", 10, "text/plain", content ->
+                redaction("[EMAIL]", "EMAIL", "[EMAIL]", null))));
+
+        PrivacyFilterChain.FilterResult result = chain.filter("a@b.c", "text/plain", metadata());
+
+        assertThat(result.redactedContent()).isEqualTo("[EMAIL]");
+        assertThat(result.redactionCount()).isEqualTo(1);
+        assertThat(result.metadata()).containsEntry("purposeCode", "KYC");
+    }
+
+    @Test
     @DisplayName("attaches privacy metadata and includes retentionExpiry only when set")
     void attachesPrivacyMetadata() {
         Instant collection = Instant.parse("2026-01-01T00:00:00Z");
