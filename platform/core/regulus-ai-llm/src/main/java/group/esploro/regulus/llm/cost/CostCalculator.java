@@ -5,7 +5,9 @@ import group.esploro.regulus.llm.LlmResponse.TokenUsage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Calculates costs for LLM API calls based on provider pricing.
@@ -58,6 +60,9 @@ public class CostCalculator {
      * @return cost estimate in USD
      */
     public CostEstimate calculate(String model, TokenUsage usage) {
+        Objects.requireNonNull(usage, "usage");
+        requireNotNegative("promptTokens", usage.promptTokens());
+        requireNotNegative("completionTokens", usage.completionTokens());
         double[] pricing = getPricing(model);
         double inputCost = (usage.promptTokens() / 1_000_000.0) * pricing[0];
         double outputCost = (usage.completionTokens() / 1_000_000.0) * pricing[1];
@@ -74,6 +79,7 @@ public class CostCalculator {
      * @return estimated cost in USD
      */
     public CostEstimate estimate(String model, String prompt, int estimatedOutputTokens) {
+        requireNotNegative("estimatedOutputTokens", estimatedOutputTokens);
         int inputTokens = tokenCounter.countTokens(prompt, model);
         double[] pricing = getPricing(model);
 
@@ -97,6 +103,12 @@ public class CostCalculator {
         return getPricing(model)[1];
     }
 
+    private static void requireNotNegative(String name, int tokens) {
+        if (tokens < 0) {
+            throw new IllegalArgumentException(name + " must not be negative: " + tokens);
+        }
+    }
+
     private double[] getPricing(String model) {
         if (model == null) {
             return new double[]{0.0, 0.0};
@@ -114,7 +126,7 @@ public class CostCalculator {
     }
 
     private String normalizeModel(String model) {
-        String lower = model.toLowerCase().trim();
+        String lower = model.toLowerCase(Locale.ROOT).trim();
 
         // OpenAI models
         if (lower.contains("gpt-4o-mini")) return "gpt-4o-mini";
