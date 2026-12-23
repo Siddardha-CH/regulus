@@ -176,6 +176,7 @@ API may change between minor versions.
 Quickstart now leads with the offline ADK demo plus `audit verify`, and `regulus init` materialises a complete Gradle wrapper (scripts, jar and properties) so the scaffold runs with only JDK 21 — no local Gradle or wrapper copy needed (#339).
 - Quickstart `build` now succeeds on machines without Docker: `AuditVerifyDatabaseTest` is skipped when Docker is unavailable via `@Testcontainers(disabledWithoutDocker = true)`, and still runs in CI where Docker is present (#338).
 - `LlmRouter` with the `ROUND_ROBIN` strategy no longer throws `ArrayIndexOutOfBoundsException` once its call counter wraps past `Integer.MAX_VALUE` (#292).
+- `CostCalculator` and `TokenCounter` match model names with `Locale.ROOT`, so upper-case names are priced correctly under a Turkish default locale; `CostCalculator` rejects null usage and negative token counts (#334).
 - `EventCompactionPolicy` rejects null or negative retention windows and a summary retention shorter than full retention, and its Javadoc now says summary retention is counted from the event (#322).
 - GRC adapters: a custom `fieldMappings` entry for `complianceProfileId` or `regulationClause` now reaches the vendor row instead of being dropped (#321).
 - `ComplianceProfiles.byId` and `GovernanceFrameworks.byId` reject a null id with an `IllegalArgumentException` instead of a `NullPointerException`, and list the known ids in sorted order (#320).
