@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- Kill-switch changes are sealed onto the audit chain: `KILL_SWITCH_ACTIVATED`, `KILL_SWITCH_DEACTIVATE_REQUESTED`, `KILL_SWITCH_DEACTIVATED` and `KILL_SWITCH_CONFIRM_REJECTED` (outcome `BLOCKED`), with scope, operator, reason and caller. The `regulus-server` kill-switch responses, including the `409` for a refused confirmation, now carry the event's `audit` reference. In Java, use `RegulusControlPlane.activateKillSwitch`, `requestKillSwitchDeactivation` and `confirmKillSwitchDeactivation` to get the same events (#257).
 - With `--policy`, `regulus-server` prints a combined `policy-digest` at start-up and records it as `details.policy_digest` on every audited decision, next to `profile`, so the hash chain covers which policy files made each decision. Java users can set the same field with `RegulusPlugins.Builder.policyDigest(...)` or `new AuditTrail(sink, policyDigest)` (#259).
 - `regulus-server serve --policy <file|dir>` (repeatable) loads your own policy-language rules, using the same loader as `regulus policy test`. They are tried before the profiles' built-in rules, so they can block a `/v1/check` the profiles allow or require confirmation for it. Each loaded file is printed at start-up with its SHA-256, and an invalid file, a missing path or a duplicate rule id stops start-up with exit code 2 and the parse error (#259).
 - Evidence import: `BondfoundryAuditImporter` reads bondfoundry's audit export into `GrcEvidenceEnvelope` records,
