@@ -37,6 +37,7 @@ java -jar platform/server/regulus-server/build/libs/regulus-server-*.jar serve \
 | `--tenant-tier`, `--model-tier id=TIER` | `STANDARD` | Model-risk ceiling and extra registry entries |
 | `--kill-switch-store <file>` | in memory | JSON file that keeps kill-switch state across restarts. Without it a restart clears an active switch (the server warns at start). If the file cannot be read, the server refuses to start |
 | `--no-kill-switch` | | Run without the kill switch |
+| `--policy <file\|dir>` | none | Your own [policy rules](../advanced/policy-language.md) (repeatable). A directory loads every `*.yaml`/`*.yml` file under it in path order; `--policy` values load in the order given. Your rules are tried before the profiles' built-in rules and the first match decides. Each file is printed at start-up as `policy: <path> sha256=<digest>`. An invalid file, a missing path or a rule id used twice stops start-up with the parse error |
 
 Run it next to the agent (a local process or a sidecar), not as a shared network service.
 
