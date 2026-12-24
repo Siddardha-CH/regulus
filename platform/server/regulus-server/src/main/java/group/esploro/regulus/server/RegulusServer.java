@@ -28,6 +28,7 @@ import picocli.CommandLine.Spec;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -164,6 +165,7 @@ public final class RegulusServer {
                 .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers, inventory)));
 
         if (policies != null) {
+            b.policyDigest(policies.digest());
             b.policy(RegulusPolicyPlugin.withDecider(profile,
                     PolicyDecider.fromPolicySet(combine(policies.policySet(), profile))));
         }
@@ -207,6 +209,7 @@ public final class RegulusServer {
                 for (PolicyFile file : policies.files()) {
                     System.err.println(formatPolicyLine(file));
                 }
+                System.err.println("policy-digest: " + policies.digest());
             }
             System.err.printf("regulus-server %s listening on http://%s:%d (profile %s; audit %s; token %s; "
                             + "kill switch %s)%n",
@@ -234,7 +237,26 @@ public final class RegulusServer {
 
         record PolicyFile(Path file, String sha256) {}
 
-        record LoadedPolicies(PolicySet policySet, List<PolicyFile> files) {}
+        record LoadedPolicies(PolicySet policySet, List<PolicyFile> files) {
+
+            /**
+             * One digest for everything loaded: the SHA-256 of each file's SHA-256 in hex, one per
+             * line, in load order. Recorded as {@code details.policy_digest} on audited decisions.
+             */
+            String digest() {
+                StringBuilder lines = new StringBuilder();
+                for (PolicyFile file : files) {
+                    lines.append(file.sha256()).append('\n');
+                }
+                try {
+                    byte[] hash = MessageDigest.getInstance("SHA-256")
+                            .digest(lines.toString().getBytes(StandardCharsets.UTF_8));
+                    return HexFormat.of().formatHex(hash);
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
 
         /**
          * Loads every {@code --policy} path in the order given, each with the same loader as
