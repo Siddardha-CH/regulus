@@ -4,7 +4,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
 import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
+import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
+import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
+import picocli.CommandLine;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -242,6 +246,58 @@ class ControlPlaneHttpServerTest {
     }
 
     // ── helpers ──
+
+    @Test
+    void aRuleFromAPolicyFileChangesTheCheckResult(@TempDir Path tempDir) throws Exception {
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "wire_transfer")))
+                .as("the profiles alone allow the tool")
+                .containsEntry("decision", "allow");
+
+        Path policy = tempDir.resolve("payments.yaml");
+        Files.writeString(policy, """
+                apiVersion: regulus.esploro.io/v1
+                kind: PolicySet
+                metadata:
+                  id: acme-payments
+                  version: "1"
+                spec:
+                  rules:
+                    - id: acme-no-wire-transfers
+                      clause: "Acme payments policy 4.2"
+                      when:
+                        target:
+                          kind: tool
+                          id: wire_transfer
+                      then:
+                        effect: block
+                        code: wire_transfer_blocked
+                        reason: Agents may not send wire transfers
+                """);
+        RegulusServer.Serve serve = new RegulusServer.Serve();
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr,fca-sysc", "--policy", policy.toString());
+        ComplianceProfile profile = ComplianceProfiles.compose(serve.profiles);
+        RegulusPlugins plugins = serve.buildPlugins(profile,
+                RegulusDataResidencyPlugin.fromPolicy(profile.residency()), List.of(), null,
+                RegulusServer.Serve.loadPolicies(serve.policyPaths));
+        server.close();
+        server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
+        server.start();
+
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "wire_transfer")))
+                .containsEntry("decision", "block")
+                .containsEntry("control", "regulus-policy")
+                .containsEntry("code", "wire_transfer_blocked")
+                .containsEntry("clause", "Acme payments policy 4.2");
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "getBalance")))
+                .containsEntry("decision", "allow");
+
+        Map<String, Object> noPurpose = new java.util.HashMap<>(CONTEXT);
+        noPurpose.remove("purpose_code");
+        assertThat(check(Map.of("phase", "tool", "context", noPurpose, "target", "getBalance")))
+                .as("the built-in rules still apply after the custom ones")
+                .containsEntry("decision", "block")
+                .containsEntry("code", "missing_purpose");
+    }
 
     Map<String, Object> check(Map<String, Object> body) throws Exception {
         HttpResponse<String> r = send("POST", "/v1/check", body, TOKEN);
