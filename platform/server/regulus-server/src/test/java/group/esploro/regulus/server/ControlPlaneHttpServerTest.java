@@ -274,11 +274,13 @@ class ControlPlaneHttpServerTest {
                         reason: Agents may not send wire transfers
                 """);
         RegulusServer.Serve serve = new RegulusServer.Serve();
-        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr,fca-sysc", "--policy", policy.toString());
+        Path auditFile = tempDir.resolve("audit.jsonl");
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr,fca-sysc", "--policy", policy.toString(),
+                "--audit-file", auditFile.toString());
         ComplianceProfile profile = ComplianceProfiles.compose(serve.profiles);
+        RegulusServer.Serve.LoadedPolicies policies = RegulusServer.Serve.loadPolicies(serve.policyPaths);
         RegulusPlugins plugins = serve.buildPlugins(profile,
-                RegulusDataResidencyPlugin.fromPolicy(profile.residency()), List.of(), null,
-                RegulusServer.Serve.loadPolicies(serve.policyPaths));
+                RegulusDataResidencyPlugin.fromPolicy(profile.residency()), List.of(), null, policies);
         server.close();
         server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
         server.start();
@@ -288,6 +290,11 @@ class ControlPlaneHttpServerTest {
                 .containsEntry("control", "regulus-policy")
                 .containsEntry("code", "wire_transfer_blocked")
                 .containsEntry("clause", "Acme payments policy 4.2");
+        assertThat(Files.readAllLines(auditFile))
+                .as("the audited block names the policy files that made it")
+                .filteredOn(line -> line.contains("wire_transfer_blocked"))
+                .singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("\"policy_digest\":\"" + policies.digest() + "\"");
         assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "getBalance")))
                 .containsEntry("decision", "allow");
 

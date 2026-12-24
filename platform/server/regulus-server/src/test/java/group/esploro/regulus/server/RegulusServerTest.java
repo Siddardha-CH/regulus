@@ -236,6 +236,9 @@ class RegulusServerTest {
         assertThat(loaded.policySet().rules()).extracting(PolicyRule::id)
                 .containsExactly("rule-single", "rule-a", "rule-b", "rule-c");
         assertThat(loaded.files().get(0).sha256()).isEqualTo(Serve.sha256(single)).hasSize(64);
+        assertThat(loaded.digest()).hasSize(64)
+                .isNotEqualTo(Serve.loadPolicies(List.of(dir, single)).digest())
+                .isEqualTo(Serve.loadPolicies(serve.policyPaths).digest());
         assertThat(Serve.formatPolicyLine(loaded.files().get(0)))
                 .isEqualTo("policy: " + single.toAbsolutePath() + " sha256=" + Serve.sha256(single));
 
