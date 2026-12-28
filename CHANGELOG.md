@@ -7,6 +7,7 @@ API may change between minor versions.
 ## [Unreleased]
 
 ### Added
+- Python adapter: `regulus_adk.pydantic_ai.RegulusCapability`, a Pydantic AI capability that sends each run, model request, model response and tool call to regulus-server for PII redaction, policy, the kill switch and the audit chain, mapping `require_confirmation` onto Pydantic AI's deferred tool approval and failing closed (optional `pydantic-ai` extra) (#340)
 - `GatewayRegionResolver` in `regulus-ai-policy` reads a LiteLLM-compatible gateway's `/model/info` and works out which regions each model name can be routed to. A model passes only if every deployment behind it is in an allowed region. It is not yet consulted by the ADK or Python paths (part of #265).
 - With `regulus.ai.safety.data-residency.gateway.url` set, `DataResidencyEnforcer.checkModel(modelName)` checks a gateway model before you call it and writes each decision to the audit trail. The safety starter now depends on `regulus-ai-observability` (part of #265).
 - Add request correlation IDs to the ADK Spring Boot starter. Validate inbound
@@ -199,6 +200,10 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus-server` answers `400 bad_request` for a kill-switch scope other than `global`, `app:<name>`, `tenant:<name>` or `agent:<name>`, instead of storing and auditing a switch such as `Global` or `tenant-acme` that never stops a call (#394).
+- Python adapter: the Pydantic AI capability now sends the `agent` phase check and records `agent.start` in `before_run`, matching the ADK plugin.
+- Python adapter: the Pydantic AI capability now sends tool arguments to `/v1/check` as `args`, so `when.args.<name>` rules evaluate Pydantic AI tool calls instead of failing closed with `numeric_condition_invalid`. The `tool.call` audit event still records argument names only.
+- `regulus-adk` (Python): `RegulusClient.check()` accepts a keyword-only `args` mapping and `before_tool_callback` forwards `tool_args` to `/v1/check`, so rules matching `when.args.<name>` evaluate Python tool calls properly while `after_tool_callback` continues to audit argument names only (#395).
 - `RateLimiter` keeps the time a partial token has earned when it refills, so a client sending slightly faster than the limit gets the configured rate instead of far fewer requests and extra HTTP 429s from `RateLimitFilter` (#371).
 - **`regulus policy test` no longer silently converts unquoted fixture values.** Identifier fields and claim values reject unquoted YAML 1.1 booleans and numbers with a quoting hint, as the policy loader does since #172, so `NO` no longer becomes `false` and `010` no longer becomes `8`. Attributes accept only `true`/`false` and reject numbers with a leading zero (#377).
 - `InMemoryModelRegistry` lower-cases the name with `Locale.ROOT` when generating a model ID, so `CREDIT RISK` no longer becomes `cred-t-r-sk-...` on a Turkish-locale JVM (#370).
